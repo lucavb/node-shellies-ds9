@@ -202,7 +202,7 @@ shellies.registerDiscoverer(discoverer);
 discoverer.start();
 ```
 
-See [homebridge-shelly-ng]() for a real-world example.
+See [homebridge-shelly-ng](<>) for a real-world example.
 
 ## Generic / unsupported devices
 

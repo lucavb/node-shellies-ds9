@@ -6,10 +6,7 @@ import { RpcEvent, RpcParams } from '../rpc';
 
 export type PrimitiveTypes = boolean | number | string;
 export type CharacteristicValue =
-    | PrimitiveTypes
-    | PrimitiveTypes[]
-    | null
-    | { [key: string]: PrimitiveTypes | PrimitiveTypes[] | null };
+    PrimitiveTypes | PrimitiveTypes[] | null | { [key: string]: PrimitiveTypes | PrimitiveTypes[] | null };
 
 /**
  * Interface used when passing around components, since the Component class is
