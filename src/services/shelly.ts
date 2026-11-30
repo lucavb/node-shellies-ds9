@@ -215,7 +215,7 @@ export class ShellyService extends Service {
         for (let attempt = 0; attempt < MAX_COMPONENT_SCAN_ATTEMPTS; attempt++) {
             const components: ShellyComponentInfo[] = [];
             let offset = 0;
-            let total = 0;
+            let total: number;
             let expectedCfgRev: number | undefined;
             let hasCfgRev = false;
             let revisionChanged = false;
