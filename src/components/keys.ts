@@ -1,11 +1,21 @@
+import type { BluetoothLowEnergy } from './bluetooth-low-energy';
+import type { Cloud } from './cloud';
 import type { Cover } from './cover';
+import type { DevicePower } from './device-power';
 import type { EM, EM1, EM1Data, EMData } from './energy-meter';
+import type { Ethernet } from './ethernet';
+import type { HtUi } from './ht-ui';
 import type { Humidity } from './humidity';
 import type { Input } from './input';
 import type { Light } from './light';
+import type { Mqtt } from './mqtt';
+import type { OutboundWebSocket } from './outbound-websocket';
 import type { RGB, RGBW } from './rgb';
 import type { Switch } from './switch';
+import type { System } from './system';
 import type { Temperature } from './temperature';
+import type { Ui } from './ui';
+import type { WiFi } from './wifi';
 
 /** Known functional component keys from Shelly status/config payloads */
 export type FunctionalComponentKey = `switch:${number}` | `cover:${number}` | `light:${number}` | `input:${number}`;
@@ -29,8 +39,18 @@ export type ServiceComponentKey =
 
 export type ComponentKey = FunctionalComponentKey | ServiceComponentKey | SensorComponentKey | (string & {});
 
-/** Maps known functional keys to their typed component class */
+/** Maps known component keys to the classes created for them. */
 export interface TypedComponentMap {
+    sys: System;
+    wifi: WiFi;
+    mqtt: Mqtt;
+    eth: Ethernet;
+    ble: BluetoothLowEnergy;
+    cloud: Cloud;
+    ws: OutboundWebSocket;
+    ui: Ui;
+    ht_ui: HtUi;
+    'devicepower:0': DevicePower;
     [K: `switch:${number}`]: Switch;
     [K: `cover:${number}`]: Cover;
     [K: `light:${number}`]: Light;
