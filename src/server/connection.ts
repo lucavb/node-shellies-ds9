@@ -50,16 +50,36 @@ export interface OutboundConnectionResult {
 }
 
 interface ParsedFrame {
-    src?: string;
-    method?: string;
-    params?: RpcStatusNotification;
-    id?: number | string;
+    src: string;
+    method?: unknown;
+    params?: unknown;
+}
+
+function hasDeviceSrc(frame: unknown): frame is ParsedFrame {
+    return (
+        typeof frame === 'object' &&
+        frame !== null &&
+        !Array.isArray(frame) &&
+        'src' in frame &&
+        typeof frame.src === 'string' &&
+        frame.src.length > 0
+    );
+}
+
+function isStatusNotification(value: unknown): value is RpcStatusNotification {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        'ts' in value &&
+        typeof value.ts === 'number'
+    );
 }
 
 /**
  * Waits for the first JSON-RPC frame from a connected device socket.
  */
-function waitForFirstFrame(socket: WebSocket, timeoutMs: number): Promise<ParsedFrame> {
+function waitForFirstFrame(socket: WebSocket, timeoutMs: number): Promise<unknown> {
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
             cleanup();
@@ -69,7 +89,8 @@ function waitForFirstFrame(socket: WebSocket, timeoutMs: number): Promise<Parsed
         const onMessage = (data: WebSocket.RawData) => {
             cleanup();
             try {
-                resolve(JSON.parse(data.toString()) as ParsedFrame);
+                const frame: unknown = JSON.parse(data.toString());
+                resolve(frame);
             } catch (e) {
                 reject(e instanceof Error ? e : new Error(String(e)));
             }
@@ -108,9 +129,16 @@ export async function bootstrapOutboundConnection(
     const timeoutMs = options.firstFrameTimeout ?? DEFAULT_FIRST_FRAME_TIMEOUT;
     const firstFrame = await waitForFirstFrame(socket, timeoutMs);
 
-    const deviceSrc = firstFrame.src;
-    if (!deviceSrc) {
+    if (!hasDeviceSrc(firstFrame)) {
         throw new Error('First message from device is missing src field');
+    }
+    const deviceSrc = firstFrame.src;
+    let seedStatus: RpcStatusNotification | null = null;
+    if (firstFrame.method === 'NotifyFullStatus' && firstFrame.params) {
+        if (!isStatusNotification(firstFrame.params)) {
+            throw new Error('Invalid NotifyFullStatus params');
+        }
+        seedStatus = firstFrame.params;
     }
 
     options.onDeviceSrcKnown?.(deviceSrc, socket);
@@ -121,11 +149,6 @@ export async function bootstrapOutboundConnection(
     };
 
     const handler = new OutboundWebSocketRpcHandler(socket, deviceSrc, rpcOptions);
-
-    let seedStatus: RpcStatusNotification | null = null;
-    if (firstFrame.method === 'NotifyFullStatus' && firstFrame.params) {
-        seedStatus = firstFrame.params;
-    }
 
     const info = await handler.request<ShellyDeviceInfo>('Shelly.GetDeviceInfo');
 

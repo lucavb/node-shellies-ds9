@@ -141,7 +141,7 @@ describe('OutboundWebSocketRpcHandler', () => {
         });
     });
 
-    it('responds with not implemented for device-initiated RPC requests', async () => {
+    it.each([0, 99])('responds with not implemented for device-initiated RPC request id %i', async (id) => {
         const response = new Promise<Record<string, unknown>>((resolve) => {
             clientSocket.once('message', (data) => {
                 resolve(JSON.parse(data.toString()));
@@ -150,7 +150,7 @@ describe('OutboundWebSocketRpcHandler', () => {
 
         clientSocket.send(
             JSON.stringify({
-                id: 99,
+                id,
                 src: DEVICE_ID,
                 dst: CLIENT_ID,
                 method: 'Server.DoSomething',
@@ -159,6 +159,7 @@ describe('OutboundWebSocketRpcHandler', () => {
         );
 
         const frame = await response;
+        expect(frame.id).toBe(id);
         expect(frame.error).toEqual({ code: -32601, message: 'Method not found' });
         expect(frame.dst).toBe(DEVICE_ID);
         expect(frame.src).toBe(CLIENT_ID);
