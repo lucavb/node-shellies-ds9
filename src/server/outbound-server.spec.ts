@@ -21,11 +21,12 @@ const DEVICE_INFO = {
 function sendNotifyFullStatus(socket: WebSocket, clientId = 'server-client'): void {
     socket.send(
         JSON.stringify({
+            id: 0,
             src: DEVICE_ID,
             dst: clientId,
             method: 'NotifyFullStatus',
             params: {
-                ts: 1,
+                ts: 0,
                 sys: { mac: 'ABC123', uptime: 5 },
                 'switch:0': { id: 0, output: false },
             },
@@ -51,6 +52,99 @@ function mockDeviceResponses(socket: WebSocket, clientId: string): void {
 }
 
 describe('bootstrapOutboundConnection', () => {
+    it.each([[{ src: 42 }], [{ src: '' }], [{ src: null }], [{ src: {} }], [null], [[]], [{}], [''], [false]])(
+        'rejects invalid first frame %j before reporting a device or sending an RPC',
+        async (input) => {
+            const wss = new WebSocketServer({ port: 0 });
+            await new Promise<void>((resolve) => wss.once('listening', resolve));
+            const address = wss.address();
+            const port = typeof address === 'object' && address ? address.port : 0;
+            const onDeviceSrcKnown = vi.fn();
+            const received = vi.fn();
+            const bootstrap = new Promise<void>((resolve, reject) => {
+                wss.once('connection', (socket) => {
+                    bootstrapOutboundConnection(socket, {
+                        onDeviceSrcKnown,
+                        rpc: { requestTimeout: 0.1, pingInterval: 0 },
+                    }).then(() => reject(new Error('Unexpected bootstrap success')), reject);
+                });
+            });
+            const result = expect(bootstrap).rejects.toThrow('First message from device is missing src field');
+            const client = new WebSocket(`ws://127.0.0.1:${port}`);
+            await new Promise<void>((resolve) => client.once('open', resolve));
+            client.on('message', received);
+            client.send(JSON.stringify(input));
+
+            try {
+                await result;
+                expect(onDeviceSrcKnown).not.toHaveBeenCalled();
+                expect(received).not.toHaveBeenCalled();
+            } finally {
+                client.terminate();
+                await new Promise<void>((resolve) => wss.close(() => resolve()));
+            }
+        },
+    );
+
+    it.each([['bad status'], [[]], [{}], [{ ts: '1' }], [{ ts: null }]])(
+        'rejects malformed full-status params %j before reporting the device',
+        async (params) => {
+            const wss = new WebSocketServer({ port: 0 });
+            await new Promise<void>((resolve) => wss.once('listening', resolve));
+            const address = wss.address();
+            const port = typeof address === 'object' && address ? address.port : 0;
+            const onDeviceSrcKnown = vi.fn();
+            const bootstrap = new Promise<void>((resolve, reject) => {
+                wss.once('connection', (socket) => {
+                    bootstrapOutboundConnection(socket, {
+                        onDeviceSrcKnown,
+                        rpc: { requestTimeout: 0.1, pingInterval: 0 },
+                    }).then(() => reject(new Error('Unexpected bootstrap success')), reject);
+                });
+            });
+            const result = expect(bootstrap).rejects.toThrow('Invalid NotifyFullStatus params');
+            const client = new WebSocket(`ws://127.0.0.1:${port}`);
+            await new Promise<void>((resolve) => client.once('open', resolve));
+            client.send(JSON.stringify({ src: DEVICE_ID, method: 'NotifyFullStatus', params }));
+
+            try {
+                await result;
+                expect(onDeviceSrcKnown).not.toHaveBeenCalled();
+            } finally {
+                client.terminate();
+                await new Promise<void>((resolve) => wss.close(() => resolve()));
+            }
+        },
+    );
+
+    it('rejects invalid JSON without reporting a device', async () => {
+        const wss = new WebSocketServer({ port: 0 });
+        await new Promise<void>((resolve) => wss.once('listening', resolve));
+        const address = wss.address();
+        const port = typeof address === 'object' && address ? address.port : 0;
+        const onDeviceSrcKnown = vi.fn();
+        const bootstrap = new Promise<void>((resolve, reject) => {
+            wss.once('connection', (socket) => {
+                bootstrapOutboundConnection(socket, { onDeviceSrcKnown }).then(
+                    () => reject(new Error('Unexpected bootstrap success')),
+                    reject,
+                );
+            });
+        });
+        const result = expect(bootstrap).rejects.toBeInstanceOf(SyntaxError);
+        const client = new WebSocket(`ws://127.0.0.1:${port}`);
+        await new Promise<void>((resolve) => client.once('open', resolve));
+        client.send('{');
+
+        try {
+            await result;
+            expect(onDeviceSrcKnown).not.toHaveBeenCalled();
+        } finally {
+            client.terminate();
+            await new Promise<void>((resolve) => wss.close(() => resolve()));
+        }
+    });
+
     it('bootstraps a device from NotifyFullStatus and GetDeviceInfo', async () => {
         const wss = new WebSocketServer({ port: 0 });
         await new Promise<void>((resolve) => wss.once('listening', resolve));
