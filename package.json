@@ -65,7 +65,7 @@
         "cq:eslint:fix": "eslint \"src/**/*.{ts,js}\" --fix",
         "cq:prettier": "prettier --check \"src/**/*.{ts,js,json}\"",
         "cq:prettier:fix": "prettier --write \"src/**/*.{ts,js,json}\"",
-        "cq:tsc": "tsc --noEmit",
+        "cq:tsc": "node ./node_modules/typescript-native/bin/tsc --noEmit",
         "commitlint": "commitlint --edit",
         "release": "semantic-release",
         "release:dry-run": "semantic-release --dry-run",
@@ -98,8 +98,9 @@
         "rimraf": "6.1.4",
         "semantic-release": "26.0.1",
         "tsup": "9.0.0",
-        "typescript": "5.9.3",
+        "typescript": "npm:@typescript/typescript6@6.0.2",
         "typescript-eslint": "8.74.0",
+        "typescript-native": "npm:typescript@7.0.2",
         "vitest": "5.1.2"
     },
     "publishConfig": {
