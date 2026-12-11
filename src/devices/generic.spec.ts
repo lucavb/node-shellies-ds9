@@ -1,6 +1,27 @@
-import { DynamicComponent, EM, EM1, EM1Data, EMData, Humidity, RGB, RGBW, Switch, Temperature } from '../components';
+import {
+    BluetoothLowEnergy,
+    Cloud,
+    DevicePower,
+    DynamicComponent,
+    EM,
+    EM1,
+    EM1Data,
+    EMData,
+    Ethernet,
+    HtUi,
+    Humidity,
+    Mqtt,
+    OutboundWebSocket,
+    RGB,
+    RGBW,
+    Switch,
+    Temperature,
+    Ui,
+    WiFi,
+} from '../components';
 import type { ComponentLike } from '../components';
 import { GenericDevice, isGenericDevice } from './generic';
+import { parseComponentKey } from '../components/key-mapping';
 import { RpcHandler } from '../rpc';
 
 class TestRpcHandler extends RpcHandler {
@@ -145,6 +166,57 @@ describe('GenericDevice', () => {
         expect(rgb).toBeInstanceOf(RGB);
         expect(rgbw).toBeInstanceOf(RGBW);
         expect(unknown).toBe(device.getComponent('bthomesensor:513'));
+    });
+
+    test('service lookups preserve their runtime classes, absence and unknown components', async () => {
+        const rpcHandler = new TestRpcHandler();
+        const services = [
+            ['wifi', WiFi],
+            ['cloud', Cloud],
+            ['eth', Ethernet],
+            ['ble', BluetoothLowEnergy],
+            ['mqtt', Mqtt],
+            ['ws', OutboundWebSocket],
+            ['ui', Ui],
+            ['ht_ui', HtUi],
+            ['devicepower:0', DevicePower],
+            ['temperature:0', Temperature],
+            ['humidity:0', Humidity],
+        ] as const;
+        rpcHandler.request.mockResolvedValue({
+            components: [...services.map(([key]) => ({ key })), { key: 'vendor:5' }],
+            cfg_rev: 1,
+            offset: 0,
+            total: services.length + 1,
+        });
+        const device = await GenericDevice.create(info, rpcHandler);
+
+        expect(device.get('sys')).toBe(device.system);
+        expect(device.getComponent('sys')).toBe(device.system);
+        for (const [key, ComponentClass] of services) {
+            expect(device.get(key)).toBeInstanceOf(ComponentClass);
+            expect(device.getComponent(key)).toBe(device.get(key));
+        }
+        expect(device.get('vendor:5')).toBeInstanceOf(DynamicComponent);
+
+        rpcHandler.request.mockResolvedValue({ components: [], cfg_rev: 2, offset: 0, total: 0 });
+        await device.rediscoverComponents();
+        expect(device.getComponent('wifi')).toBeUndefined();
+        expect(() => device.get('wifi')).toThrow('Component not found: wifi');
+    });
+
+    test('preserves overridden component lookup without imposing runtime class checks', () => {
+        class CustomDevice extends GenericDevice {
+            readonly custom = new DynamicComponent(this, parseComponentKey('wifi'));
+
+            override getComponent(key: string): ComponentLike | undefined {
+                return key === 'wifi' ? this.custom : super.getComponent(key);
+            }
+        }
+
+        const device = new CustomDevice(info, new TestRpcHandler());
+        expect(device.get('wifi')).toBe(device.custom);
+        expect(device.getComponent('wifi')).toBe(device.custom);
     });
 
     test('routes split-ID BTHome and BLU events exactly once', async () => {

@@ -59,7 +59,12 @@ export class GenericDevice extends Device {
         return this.model ? `Shelly ${this.model}` : 'Shelly Device';
     }
 
-    /** Returns a component with a known typed key and a narrowed type. */
+    /**
+     * Returns a component with a known typed key and a narrowed type.
+     * The inferred type assumes that overrides of {@link getComponent} return
+     * the corresponding component class for each known key. This is not checked
+     * at runtime; an incompatible override can make the inferred type incorrect.
+     */
     get<K extends keyof TypedComponentMap>(key: K): TypedComponentMap[K];
 
     /**
@@ -89,6 +94,8 @@ export class GenericDevice extends Device {
 
     /**
      * Returns the component with the given key.
+     * Overrides must preserve the known key-to-class mapping for {@link get}'s
+     * inferred return types to be accurate.
      */
     override getComponent(key: string): ComponentLike | undefined {
         if (key === 'sys') {
